@@ -513,6 +513,19 @@ h1 {
     gap: 12px;
 }
 
+.box-select-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(120px, 1fr));
+    gap: 12px;
+    width: 100%;
+    max-width: 520px;
+    margin-bottom: 24px;
+}
+
+.box-select-grid .btn {
+    min-height: 48px;
+}
+
 /* ── Scrollbar Styling ─────────────────────────────────────────── */
 ::-webkit-scrollbar {
     width: 6px;
@@ -540,4 +553,5 @@ h1 {
     .card-content { font-size: 1.05rem; }
     .done-actions { flex-direction: column; }
     #answer-buttons { flex-direction: column; }
+    .box-select-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
 }

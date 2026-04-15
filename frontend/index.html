@@ -58,6 +58,34 @@
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════════
+         SCREEN 1.5: Box Selection
+    ═══════════════════════════════════════════════════════════════ -->
+    <section id="screen-box-select" class="screen">
+        <div class="done-container">
+            <h2>Select A Study Box</h2>
+            <p class="done-subtitle">Choose which Leitner box you want to review right now.</p>
+
+            <div class="box-select-grid" id="box-select-grid">
+                <button class="btn btn-outline" onclick="App.startBoxSession(1)">Box 1</button>
+                <button class="btn btn-outline" onclick="App.startBoxSession(2)">Box 2</button>
+                <button class="btn btn-outline" onclick="App.startBoxSession(3)">Box 3</button>
+                <button class="btn btn-outline" onclick="App.startBoxSession(4)">Box 4</button>
+                <button class="btn btn-outline" onclick="App.startBoxSession(5)">Box 5</button>
+            </div>
+
+            <p id="box-error" class="error-text" style="display:none;"></p>
+
+            <div class="stats-grid" id="stats-grid-box-select">
+                <!-- filled dynamically -->
+            </div>
+
+            <div class="done-actions">
+                <button class="btn btn-ghost" onclick="App.goHome()">Back</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════
          SCREEN 2: Study Session
     ═══════════════════════════════════════════════════════════════ -->
     <section id="screen-study" class="screen">
@@ -137,7 +165,7 @@
         <div class="done-container">
             <div class="done-icon">✅</div>
             <h2>All Caught Up!</h2>
-            <p class="done-subtitle">No cards are due for review today. Come back tomorrow!</p>
+            <p class="done-subtitle" id="no-cards-message">No cards are due for review today. Come back tomorrow!</p>
 
             <div class="stats-grid" id="stats-grid-nodue">
                 <!-- filled dynamically -->

@@ -8,6 +8,8 @@ Responsibilities:
   - Detect file-lock errors and surface them gracefully.
 """
 
+from __future__ import annotations
+
 import csv
 import os
 from datetime import date

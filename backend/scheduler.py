@@ -13,6 +13,8 @@ Intervals (days after correct answer):
   Box 5 (stay): +14 days
 """
 
+from __future__ import annotations
+
 from datetime import date, timedelta
 
 # Days to add when a card in box N is answered correctly

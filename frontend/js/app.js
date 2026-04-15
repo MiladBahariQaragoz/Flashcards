@@ -9,6 +9,8 @@
 
 const App = (() => {
 
+    let selectedBox = null;
+
     // ── Screen Navigation ─────────────────────────────────────────
 
     function _showScreen(screenId) {
@@ -35,8 +37,7 @@ const App = (() => {
                 return;
             }
 
-            // File loaded, now check for due cards
-            await _startSession();
+            await _showBoxSelection();
 
         } catch (err) {
             console.error('Error picking file:', err);
@@ -47,13 +48,29 @@ const App = (() => {
 
     // ── Session Management ────────────────────────────────────────
 
-    async function _startSession() {
-        try {
-            const dueJson = await window.pywebview.api.get_due_cards();
-            const due = JSON.parse(dueJson);
+    async function _showBoxSelection() {
+        const boxErrorEl = document.getElementById('box-error');
+        boxErrorEl.style.display = 'none';
+        await _populateStats('stats-grid-box-select');
+        _showScreen('screen-box-select');
+    }
 
-            if (due.count === 0) {
-                await _showNoDueCards();
+    async function _startSession(box) {
+        try {
+            const cardsJson = await window.pywebview.api.get_cards_by_box(box);
+            const cardsResult = JSON.parse(cardsJson);
+
+            if (!cardsResult.success) {
+                const boxErrorEl = document.getElementById('box-error');
+                boxErrorEl.textContent = cardsResult.error || 'Unable to load cards for the selected box.';
+                boxErrorEl.style.display = 'block';
+                return;
+            }
+
+            selectedBox = box;
+
+            if (cardsResult.count === 0) {
+                await _showNoCardsForBox(box);
                 return;
             }
 
@@ -61,7 +78,7 @@ const App = (() => {
             document.getElementById('save-warning').style.display = 'none';
 
             _showScreen('screen-study');
-            Study.start(due.cards);
+            Study.start(cardsResult.cards);
 
         } catch (err) {
             console.error('Error starting session:', err);
@@ -76,7 +93,9 @@ const App = (() => {
         _showScreen('screen-done');
     }
 
-    async function _showNoDueCards() {
+    async function _showNoCardsForBox(box) {
+        const subtitle = document.getElementById('no-cards-message');
+        subtitle.textContent = `No cards are currently in Box ${box}. Choose another box to keep studying.`;
         await _populateStats('stats-grid-nodue');
         _showScreen('screen-no-cards');
     }
@@ -112,13 +131,22 @@ const App = (() => {
     // ── Navigation Helpers ────────────────────────────────────────
 
     function goHome() {
+        selectedBox = null;
         _showScreen('screen-file-select');
     }
 
     async function studyAgain() {
-        await _startSession();
+        if (selectedBox === null) {
+            await _showBoxSelection();
+            return;
+        }
+        await _startSession(selectedBox);
+    }
+
+    async function startBoxSession(box) {
+        await _startSession(box);
     }
 
     // ── Public API ────────────────────────────────────────────────
-    return { pickFile, goHome, studyAgain, showDone };
+    return { pickFile, goHome, studyAgain, showDone, startBoxSession };
 })();

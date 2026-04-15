@@ -18,6 +18,15 @@ from backend.csv_handler import load_csv, save_csv, update_card_in_list
 from backend.scheduler import on_correct, on_incorrect, is_due
 
 
+def _resource_path(relative_path: str) -> str:
+    """Return an absolute resource path for dev and frozen (PyInstaller) modes."""
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        base_dir = sys._MEIPASS
+    else:
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(base_dir, relative_path)
+
+
 class FlashcardAPI:
     """
     API exposed to the JS frontend via window.pywebview.api.
@@ -72,6 +81,19 @@ class FlashcardAPI:
                 due.append(card)
 
         return json.dumps({"cards": due, "count": len(due)})
+
+    def get_cards_by_box(self, box: int):
+        """
+        Return all cards currently in the selected Leitner box.
+
+        Args:
+            box: Box number (1-5)
+        """
+        if not isinstance(box, int) or box < 1 or box > 5:
+            return json.dumps({"success": False, "cards": [], "count": 0, "error": "Invalid box. Please select a box from 1 to 5."})
+
+        cards = [card for card in self._cards if card["Box"] == box]
+        return json.dumps({"success": True, "cards": cards, "count": len(cards), "box": box, "error": None})
 
     def answer_card(self, card_index: int, correct: bool):
         """
@@ -143,8 +165,7 @@ class FlashcardAPI:
 def main():
     api = FlashcardAPI()
 
-    frontend_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend")
-    index_path = os.path.join(frontend_dir, "index.html")
+    index_path = _resource_path(os.path.join("frontend", "index.html"))
 
     window = webview.create_window(
         title="FlashCard — Offline Math Study",
