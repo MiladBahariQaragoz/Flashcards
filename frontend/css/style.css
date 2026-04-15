@@ -1,0 +1,543 @@
+/* ═══════════════════════════════════════════════════════════════
+   FlashCard — Premium Dark Theme
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Reset & Base ──────────────────────────────────────────────── */
+*, *::before, *::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    /* Core palette */
+    --bg-deep:       hsl(230, 25%, 7%);
+    --bg-surface:    hsl(230, 20%, 11%);
+    --bg-card:       hsl(230, 18%, 15%);
+    --bg-elevated:   hsl(230, 16%, 19%);
+
+    /* Accent */
+    --accent:        hsl(250, 90%, 65%);
+    --accent-light:  hsl(250, 85%, 75%);
+    --accent-glow:   hsla(250, 90%, 65%, 0.35);
+    --accent-subtle: hsla(250, 90%, 65%, 0.10);
+
+    /* Semantic */
+    --success:       hsl(155, 70%, 45%);
+    --success-glow:  hsla(155, 70%, 45%, 0.25);
+    --danger:        hsl(0, 75%, 55%);
+    --danger-glow:   hsla(0, 75%, 55%, 0.25);
+    --warning:       hsl(40, 95%, 55%);
+
+    /* Text */
+    --text-primary:   hsl(0, 0%, 95%);
+    --text-secondary: hsl(230, 15%, 60%);
+    --text-muted:     hsl(230, 10%, 40%);
+
+    /* Borders */
+    --border:        hsla(230, 20%, 30%, 0.5);
+    --border-light:  hsla(230, 20%, 40%, 0.3);
+
+    /* Misc */
+    --radius-sm:  8px;
+    --radius-md:  12px;
+    --radius-lg:  20px;
+    --radius-xl:  28px;
+    --shadow-lg:  0 20px 60px -15px rgba(0, 0, 0, 0.5);
+
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font);
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Screen Management ─────────────────────────────────────────── */
+.screen {
+    display: none;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    animation: fadeIn 0.4s ease;
+}
+
+.screen.active {
+    display: flex;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.05); }
+}
+
+@keyframes glowPulse {
+    0%, 100% { opacity: 0.4; transform: scale(1); }
+    50%      { opacity: 0.7; transform: scale(1.15); }
+}
+
+/* ── Buttons ───────────────────────────────────────────────────── */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border: none;
+    border-radius: var(--radius-md);
+    font-family: var(--font);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    outline: none;
+    position: relative;
+    overflow: hidden;
+}
+
+.btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 50%);
+    opacity: 0;
+    transition: opacity 0.25s;
+}
+
+.btn:hover::after {
+    opacity: 1;
+}
+
+.btn:active {
+    transform: scale(0.97);
+}
+
+.btn-lg {
+    padding: 16px 36px;
+    font-size: 1.05rem;
+    border-radius: var(--radius-lg);
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--accent), hsl(270, 85%, 60%));
+    color: white;
+    box-shadow: 0 4px 20px var(--accent-glow);
+}
+
+.btn-primary:hover {
+    box-shadow: 0 6px 30px var(--accent-glow);
+    transform: translateY(-2px);
+}
+
+.btn-success {
+    background: linear-gradient(135deg, var(--success), hsl(145, 65%, 40%));
+    color: white;
+    box-shadow: 0 4px 20px var(--success-glow);
+}
+
+.btn-success:hover {
+    box-shadow: 0 6px 30px var(--success-glow);
+    transform: translateY(-2px);
+}
+
+.btn-danger {
+    background: linear-gradient(135deg, var(--danger), hsl(15, 70%, 50%));
+    color: white;
+    box-shadow: 0 4px 20px var(--danger-glow);
+}
+
+.btn-danger:hover {
+    box-shadow: 0 6px 30px var(--danger-glow);
+    transform: translateY(-2px);
+}
+
+.btn-ghost {
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 8px 16px;
+}
+
+.btn-ghost:hover {
+    color: var(--text-primary);
+    background: var(--accent-subtle);
+}
+
+.btn-outline {
+    background: transparent;
+    color: var(--accent-light);
+    border: 2px solid var(--accent);
+}
+
+.btn-outline:hover {
+    background: var(--accent-subtle);
+}
+
+.btn-icon {
+    font-size: 1.2em;
+}
+
+/* ── Screen 1: File Selection (Hero) ───────────────────────────── */
+.hero-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    text-align: center;
+    padding: 40px 24px;
+    position: relative;
+}
+
+.logo-glow {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -60%);
+    width: 300px;
+    height: 300px;
+    background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+    border-radius: 50%;
+    filter: blur(60px);
+    animation: glowPulse 4s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.logo-icon {
+    width: 80px;
+    height: 80px;
+    color: var(--accent-light);
+    margin-bottom: 24px;
+    position: relative;
+    z-index: 1;
+    animation: slideUp 0.6s ease;
+}
+
+.logo-icon svg {
+    width: 100%;
+    height: 100%;
+}
+
+h1 {
+    font-size: 2.8rem;
+    font-weight: 800;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--text-primary), var(--accent-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+    position: relative;
+    z-index: 1;
+    animation: slideUp 0.6s ease 0.1s both;
+}
+
+.subtitle {
+    font-size: 1.1rem;
+    color: var(--text-secondary);
+    margin-bottom: 40px;
+    font-weight: 400;
+    position: relative;
+    z-index: 1;
+    animation: slideUp 0.6s ease 0.2s both;
+}
+
+#btn-pick-file {
+    position: relative;
+    z-index: 1;
+    animation: slideUp 0.6s ease 0.3s both;
+}
+
+.error-text {
+    color: var(--danger);
+    font-size: 0.9rem;
+    margin-top: 16px;
+    padding: 12px 20px;
+    background: var(--danger-glow);
+    border-radius: var(--radius-sm);
+    border: 1px solid hsla(0, 75%, 55%, 0.3);
+    max-width: 460px;
+    position: relative;
+    z-index: 1;
+    animation: fadeIn 0.3s ease;
+}
+
+.features-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 48px;
+    position: relative;
+    z-index: 1;
+    animation: slideUp 0.6s ease 0.4s both;
+}
+
+.feature-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+/* ── Screen 2: Study Session ───────────────────────────────────── */
+.study-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-surface);
+}
+
+.progress-info {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.progress-info #progress-current {
+    color: var(--accent-light);
+    font-size: 1.3rem;
+}
+
+.progress-sep {
+    margin: 0 4px;
+}
+
+.box-badge {
+    padding: 6px 14px;
+    background: var(--accent-subtle);
+    border: 1px solid hsla(250, 90%, 65%, 0.25);
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent-light);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Progress bar */
+.progress-bar-track {
+    width: 100%;
+    height: 4px;
+    background: var(--bg-card);
+}
+
+.progress-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), hsl(280, 80%, 60%));
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 0 4px 4px 0;
+}
+
+/* Card */
+.card-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px;
+    overflow-y: auto;
+}
+
+.flashcard {
+    width: 100%;
+    max-width: 640px;
+    min-height: 220px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    padding: 40px 36px;
+    box-shadow: var(--shadow-lg);
+    position: relative;
+    animation: slideUp 0.4s ease;
+    transition: all 0.3s ease;
+}
+
+.flashcard:hover {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-lg), 0 0 40px var(--accent-glow);
+}
+
+.card-label {
+    position: absolute;
+    top: 16px;
+    left: 24px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-muted);
+}
+
+.card-content {
+    font-size: 1.25rem;
+    line-height: 1.8;
+    color: var(--text-primary);
+    text-align: center;
+    word-wrap: break-word;
+    padding-top: 12px;
+}
+
+/* KaTeX overrides for dark mode */
+.card-content .katex {
+    font-size: 1.35em;
+    color: var(--text-primary);
+}
+
+.card-content .katex-error {
+    color: var(--danger) !important;
+}
+
+/* Action buttons */
+.action-buttons {
+    padding: 20px 24px 32px;
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+}
+
+#answer-buttons {
+    display: flex;
+    gap: 16px;
+    animation: fadeIn 0.3s ease;
+}
+
+/* Warning banner */
+.warning-banner {
+    padding: 10px 24px;
+    background: hsla(40, 95%, 55%, 0.1);
+    border-top: 1px solid hsla(40, 95%, 55%, 0.3);
+    color: var(--warning);
+    font-size: 0.85rem;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* ── Screen 3 & 4: Done / No Cards ────────────────────────────── */
+.done-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    text-align: center;
+    padding: 40px 24px;
+}
+
+.done-icon {
+    font-size: 4rem;
+    margin-bottom: 16px;
+    animation: pulse 2s ease-in-out infinite;
+}
+
+.done-container h2 {
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--text-primary), var(--accent-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.done-subtitle {
+    color: var(--text-secondary);
+    font-size: 1rem;
+    margin-bottom: 32px;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 12px;
+    max-width: 480px;
+    width: 100%;
+    margin-bottom: 36px;
+}
+
+.stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px 12px;
+    text-align: center;
+    transition: border-color 0.3s;
+}
+
+.stat-card:hover {
+    border-color: var(--accent);
+}
+
+.stat-value {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--accent-light);
+}
+
+.stat-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 4px;
+}
+
+.done-actions {
+    display: flex;
+    gap: 12px;
+}
+
+/* ── Scrollbar Styling ─────────────────────────────────────────── */
+::-webkit-scrollbar {
+    width: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+}
+
+/* ── Responsive ────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+    h1 { font-size: 2rem; }
+    .subtitle { font-size: 0.95rem; }
+    .features-row { flex-direction: column; align-items: center; }
+    .flashcard { padding: 28px 20px; }
+    .card-content { font-size: 1.05rem; }
+    .done-actions { flex-direction: column; }
+    #answer-buttons { flex-direction: column; }
+}

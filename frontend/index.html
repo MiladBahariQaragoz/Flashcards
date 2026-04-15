@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlashCard — Offline Math Study</title>
+    <meta name="description" content="Offline spaced-repetition flashcard app for engineering students with KaTeX math rendering.">
+
+    <!-- KaTeX (local bundle) -->
+    <link rel="stylesheet" href="lib/katex.min.css">
+    <script src="lib/katex.min.js"></script>
+
+    <!-- App styles -->
+    <link rel="stylesheet" href="css/style.css">
+
+    <!-- Google Font: Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    </style>
+</head>
+<body>
+    <!-- ═══════════════════════════════════════════════════════════════
+         SCREEN 1: File Selection
+    ═══════════════════════════════════════════════════════════════ -->
+    <section id="screen-file-select" class="screen active">
+        <div class="hero-container">
+            <div class="logo-glow"></div>
+            <div class="logo-icon">
+                <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="4" y="8" width="56" height="48" rx="6" stroke="currentColor" stroke-width="3"/>
+                    <line x1="32" y1="8" x2="32" y2="56" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>
+                    <text x="16" y="38" font-size="16" font-weight="700" fill="currentColor" text-anchor="middle">Q</text>
+                    <text x="48" y="38" font-size="16" font-weight="700" fill="currentColor" text-anchor="middle">A</text>
+                </svg>
+            </div>
+            <h1>FlashCard</h1>
+            <p class="subtitle">Offline spaced-repetition for engineering math</p>
+
+            <button id="btn-pick-file" class="btn btn-primary btn-lg" onclick="App.pickFile()">
+                <span class="btn-icon">📂</span>
+                Open CSV File
+            </button>
+
+            <p id="file-error" class="error-text" style="display:none;"></p>
+
+            <div class="features-row">
+                <div class="feature-chip">
+                    <span>📊</span> Leitner System
+                </div>
+                <div class="feature-chip">
+                    <span>∑</span> KaTeX Math
+                </div>
+                <div class="feature-chip">
+                    <span>💾</span> CSV Portable
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         SCREEN 2: Study Session
+    ═══════════════════════════════════════════════════════════════ -->
+    <section id="screen-study" class="screen">
+        <header class="study-header">
+            <button id="btn-back-home" class="btn btn-ghost" onclick="App.goHome()">
+                ← Back
+            </button>
+            <div class="progress-info">
+                <span id="progress-current">0</span>
+                <span class="progress-sep">/</span>
+                <span id="progress-total">0</span>
+            </div>
+            <div class="box-badge" id="current-box-badge">Box 1</div>
+        </header>
+
+        <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="progress-bar-fill"></div>
+        </div>
+
+        <!-- Card Display -->
+        <div class="card-container">
+            <div class="flashcard" id="flashcard">
+                <div class="card-label" id="card-label">QUESTION</div>
+                <div class="card-content" id="card-content"></div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-buttons" id="action-buttons">
+            <button id="btn-show-answer" class="btn btn-primary btn-lg" onclick="Study.showAnswer()" style="display:none;">
+                Show Answer
+            </button>
+            <div id="answer-buttons" style="display:none;">
+                <button id="btn-incorrect" class="btn btn-danger btn-lg" onclick="Study.answer(false)">
+                    ✗ Incorrect
+                </button>
+                <button id="btn-correct" class="btn btn-success btn-lg" onclick="Study.answer(true)">
+                    ✓ Correct
+                </button>
+            </div>
+        </div>
+
+        <!-- Save warning banner -->
+        <div id="save-warning" class="warning-banner" style="display:none;">
+            <span>⚠️</span> <span id="save-warning-text"></span>
+        </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         SCREEN 3: Session Complete
+    ═══════════════════════════════════════════════════════════════ -->
+    <section id="screen-done" class="screen">
+        <div class="done-container">
+            <div class="done-icon">🎉</div>
+            <h2>Session Complete!</h2>
+            <p class="done-subtitle" id="done-message">You've reviewed all due cards for today.</p>
+
+            <div class="stats-grid" id="stats-grid">
+                <!-- filled dynamically -->
+            </div>
+
+            <div class="done-actions">
+                <button class="btn btn-primary btn-lg" onclick="App.goHome()">
+                    Open Another Deck
+                </button>
+                <button class="btn btn-outline btn-lg" onclick="App.studyAgain()">
+                    Study Again
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         SCREEN 4: No Cards Due
+    ═══════════════════════════════════════════════════════════════ -->
+    <section id="screen-no-cards" class="screen">
+        <div class="done-container">
+            <div class="done-icon">✅</div>
+            <h2>All Caught Up!</h2>
+            <p class="done-subtitle">No cards are due for review today. Come back tomorrow!</p>
+
+            <div class="stats-grid" id="stats-grid-nodue">
+                <!-- filled dynamically -->
+            </div>
+
+            <div class="done-actions">
+                <button class="btn btn-primary btn-lg" onclick="App.goHome()">
+                    Open Another Deck
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- App Scripts -->
+    <script src="js/renderer.js"></script>
+    <script src="js/study.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

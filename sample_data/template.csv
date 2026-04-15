@@ -1,0 +1,5 @@
+Front,Back
+"Your question here","Your answer here"
+"Plain text question?","Plain text answer"
+"What is $x^2 + y^2$?","It is the sum of squares"
+"Inline math: $\frac{a}{b}$","Answer with block math: $$\int_0^1 x \, dx = \frac{1}{2}$$"
