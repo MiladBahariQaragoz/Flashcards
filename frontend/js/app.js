@@ -55,28 +55,35 @@ const App = (() => {
     }
 
     function _paintMastery(p) {
-        const track = document.getElementById('mastery-track');
-        const total = p.total || 0;
-        track.innerHTML = '';
+        // Bar 1: the open deck only.
+        _paintTrack('deck-track', p.deckBoxes || {}, p.deckTotal || 0);
+        const dt = p.deckTotal || 0;
+        document.getElementById('deck-files').textContent = `${dt} ${dt === 1 ? 'card' : 'cards'}`;
 
+        // Bar 2: every deck in the folder.
+        _paintTrack('folder-track', p.boxes || {}, p.total || 0);
+        const total = p.total || 0;
+        const files = p.files || 1;
+        document.getElementById('folder-files').textContent =
+            `${total} ${total === 1 ? 'card' : 'cards'} · ${files} ${files === 1 ? 'deck' : 'decks'}`;
+    }
+
+    function _paintTrack(trackId, boxes, total) {
+        const track = document.getElementById(trackId);
+        track.innerHTML = '';
         if (total === 0) {
             track.innerHTML = '<span class="seg seg--empty" style="width:100%"></span>';
-        } else {
-            for (let box = 1; box <= 5; box++) {
-                const n = (p.boxes && p.boxes[box]) || 0;
-                if (n === 0) continue;
-                const seg = document.createElement('span');
-                seg.className = `seg seg--l${box}`;
-                seg.style.width = (n / total * 100) + '%';
-                seg.title = `Box ${box}: ${n} ${n === 1 ? 'card' : 'cards'}`;
-                track.appendChild(seg);
-            }
+            return;
         }
-
-        document.getElementById('mastery-pct').textContent = `${p.readiness || 0}%`;
-        const files = p.files || 1;
-        document.getElementById('mastery-files').textContent =
-            `${total} ${total === 1 ? 'card' : 'cards'} · ${files} ${files === 1 ? 'deck' : 'decks'}`;
+        for (let box = 1; box <= 5; box++) {
+            const n = boxes[box] || 0;
+            if (n === 0) continue;
+            const seg = document.createElement('span');
+            seg.className = `seg seg--l${box}`;
+            seg.style.width = (n / total * 100) + '%';
+            seg.title = `Box ${box}: ${n} ${n === 1 ? 'card' : 'cards'}`;
+            track.appendChild(seg);
+        }
     }
 
     // ── Deck overview ─────────────────────────────────────────────

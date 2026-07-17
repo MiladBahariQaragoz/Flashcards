@@ -90,14 +90,17 @@ body { display: flex; flex-direction: column; }
 #mastery-bar {
     flex-shrink: 0;
     display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 9px 22px;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 22px;
     background: var(--bg-1);
     border-bottom: 1px solid var(--line);
     z-index: 10;
 }
+.mrow { display: flex; align-items: center; gap: 14px; }
 .mastery__title {
+    flex-shrink: 0;
+    min-width: 74px;
     font-size: 0.78rem;
     font-weight: 700;
     letter-spacing: 0.01em;
@@ -122,16 +125,12 @@ body { display: flex; flex-direction: column; }
 .seg--l4 { background: hsl(150, 52%, 49%); }
 .seg--l5 { background: hsl(150, 64%, 55%); }
 .seg--empty { background: var(--bg-3); }
-.mastery__pct {
-    font-size: 0.92rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink);
-    min-width: 42px;
-    text-align: right;
-}
 .mastery__files {
+    flex-shrink: 0;
+    min-width: 112px;
+    text-align: right;
     font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
     color: var(--ink-low);
     white-space: nowrap;
 }

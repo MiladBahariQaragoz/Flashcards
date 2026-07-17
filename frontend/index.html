@@ -23,12 +23,16 @@
          same folder.
     ═══════════════════════════════════════════════════════════════ -->
     <header id="mastery-bar" hidden>
-        <span class="mastery__title">Exam readiness</span>
-        <div class="mastery__track" id="mastery-track" role="img" aria-label="Folder mastery">
-            <!-- segments injected by app.js -->
+        <div class="mrow">
+            <span class="mastery__title">This deck</span>
+            <div class="mastery__track" id="deck-track" role="img" aria-label="This deck mastery"></div>
+            <span class="mastery__files" id="deck-files"></span>
         </div>
-        <span class="mastery__pct" id="mastery-pct">0%</span>
-        <span class="mastery__files" id="mastery-files"></span>
+        <div class="mrow">
+            <span class="mastery__title">All decks</span>
+            <div class="mastery__track" id="folder-track" role="img" aria-label="Folder mastery"></div>
+            <span class="mastery__files" id="folder-files"></span>
+        </div>
     </header>
 
     <div id="app">

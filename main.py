@@ -199,29 +199,27 @@ class FlashcardAPI:
 
     def get_folder_progress(self):
         """
-        Return the box distribution across every CSV in the deck's folder
-        (the active deck live from memory, plus the cached sibling tally).
-
-        Drives the always-visible mastery bar: Box 1 (dark) → Box 5 (green).
-        'readiness' is the mean box level mapped to 0-100, so a folder whose
-        cards all sit in Box 1 reads 0% and one fully in Box 5 reads 100%.
+        Return box distributions for the mastery bars: one for the active deck
+        (live from memory) and one for the whole folder (active deck plus the
+        cached sibling tally). Each bar shades Box 1 (dark) → Box 5 (green).
         """
-        boxes = dict(self._sibling_boxes)
+        deck_boxes = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
         for card in self._cards:
             box = card["Box"]
-            if box in boxes:
-                boxes[box] += 1
+            if box in deck_boxes:
+                deck_boxes[box] += 1
 
-        total = sum(boxes.values())
-        weighted = sum(boxes[b] * (b - 1) for b in boxes)
-        readiness = round((weighted / (total * 4)) * 100) if total else 0
+        folder_boxes = dict(self._sibling_boxes)
+        for box, n in deck_boxes.items():
+            folder_boxes[box] += n
 
         return json.dumps({
             "success": True,
-            "boxes": boxes,
-            "total": total,
+            "boxes": folder_boxes,
+            "total": sum(folder_boxes.values()),
             "files": self._folder_file_count,
-            "readiness": readiness,
+            "deckBoxes": deck_boxes,
+            "deckTotal": sum(deck_boxes.values()),
         })
 
 
