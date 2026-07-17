@@ -1,10 +1,12 @@
 /**
  * study.js — Study engine
  *
- * Drives one session: question → reveal → grade → next. Supports mouse and
- * keyboard, and after each grade flashes the scheduling consequence
- * ("Got it · Box 3 · in 3 days") so a mis-grade is immediately visible —
- * the closest thing to an undo without changing the backend contract.
+ * Drives one session: question → reveal → grade → next.
+ *   Reveal:  click the card / Show answer / Space
+ *   Grade:   → (right) moves the card up a box, ← (wrong) resets it to Box 1
+ *
+ * After each grade it flashes the box change and refreshes the folder-wide
+ * mastery bar, so progress is visible immediately.
  */
 
 const Study = (() => {
@@ -14,13 +16,13 @@ const Study = (() => {
     let reviewed = 0, correct = 0, missed = 0;
     let revealed = false;
     let busy = false;
-    let ctx = { tag: 'Review' };
+    let ctx = { tag: 'Study' };
     let toastTimer = null;
 
     // ── Session lifecycle ─────────────────────────────────────────
     function start(sessionCards, context) {
         cards = sessionCards;
-        ctx = context || { tag: 'Review' };
+        ctx = context || { tag: 'Study' };
         i = 0; reviewed = 0; correct = 0; missed = 0;
         document.getElementById('session-tag').textContent = ctx.tag;
         _render();
@@ -43,7 +45,7 @@ const Study = (() => {
     }
 
     // ── Grade ─────────────────────────────────────────────────────
-    async function grade(gotIt) {
+    async function grade(right) {
         if (!revealed || busy) return;
         const card = cards[i];
         if (!card) return;
@@ -52,13 +54,13 @@ const Study = (() => {
         _disableGrade(true);
 
         try {
-            const res = JSON.parse(await window.pywebview.api.answer_card(card.index, gotIt));
-
+            const res = JSON.parse(await window.pywebview.api.answer_card(card.index, right));
             if (res.saveError) _saveWarning(res.saveError);
 
             reviewed++;
-            gotIt ? correct++ : missed++;
-            _flashConsequence(gotIt, res.newBox, res.nextReviewDate);
+            right ? correct++ : missed++;
+            _flashConsequence(right, res.newBox);
+            App.refreshMastery();   // box moved → update the folder mastery bar
 
             i++;
             if (i >= cards.length) {
@@ -91,13 +93,11 @@ const Study = (() => {
         document.getElementById('grade').hidden = true;
         document.getElementById('kbd-hints').hidden = true;
 
-        // Progress: cards completed so far.
         document.getElementById('prog-current').textContent = i + 1;
         document.getElementById('prog-total').textContent = cards.length;
-        const pct = cards.length ? (i / cards.length) * 100 : 0;
-        document.getElementById('track-fill').style.width = pct + '%';
+        document.getElementById('track-fill').style.width =
+            (cards.length ? (i / cards.length) * 100 : 0) + '%';
 
-        // Re-trigger entrance animation.
         cardEl.style.animation = 'none';
         void cardEl.offsetWidth;
         cardEl.style.animation = '';
@@ -106,43 +106,27 @@ const Study = (() => {
     function _setContent(raw) {
         const el = document.getElementById('card-content');
         const html = Renderer.renderMath(raw);
-        if (html.trim() === '') {
-            el.innerHTML = '<span class="card__empty">this side is empty</span>';
-        } else {
-            el.innerHTML = html;
-        }
+        el.innerHTML = html.trim() === ''
+            ? '<span class="card__empty">this side is empty</span>'
+            : html;
     }
 
-    // ── Consequence toast ─────────────────────────────────────────
-    function _flashConsequence(gotIt, newBox, nextReviewDate) {
+    // ── Consequence toast (box movement only — no scheduling dates) ─
+    function _flashConsequence(right, newBox) {
         let toast = document.getElementById('consequence');
         if (!toast) {
             toast = document.createElement('div');
             toast.id = 'consequence';
-            toast.className = 'consequence';
             document.getElementById('stage').appendChild(toast);
         }
-        const when = _relativeDay(nextReviewDate);
-        toast.className = 'consequence ' + (gotIt ? 'consequence--got' : 'consequence--miss');
-        toast.innerHTML =
-            `<strong>${gotIt ? 'Got it' : 'Missed'}</strong> → Box ${newBox} · review ${when}`;
+        toast.className = 'consequence ' + (right ? 'consequence--got' : 'consequence--miss');
+        toast.innerHTML = `<strong>${right ? 'Right' : 'Wrong'}</strong> → Box ${newBox}`;
 
-        // Restart the show/fade animation.
         clearTimeout(toastTimer);
         toast.classList.remove('is-visible');
         void toast.offsetWidth;
         toast.classList.add('is-visible');
-        toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 1500);
-    }
-
-    function _relativeDay(iso) {
-        const target = new Date(iso + 'T00:00:00');
-        const n = new Date();
-        const today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
-        const days = Math.round((target - today) / 86400000);
-        if (days <= 0) return 'today';
-        if (days === 1) return 'tomorrow';
-        return `in ${days} days`;
+        toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 1300);
     }
 
     // ── UI helpers ────────────────────────────────────────────────
@@ -150,13 +134,12 @@ const Study = (() => {
         document.getElementById('save-warning-text').textContent = msg;
         document.getElementById('save-warning').hidden = false;
     }
-
     function _disableGrade(disabled) {
         document.getElementById('btn-got').disabled = disabled;
         document.getElementById('btn-miss').disabled = disabled;
     }
 
-    // ── Keyboard ──────────────────────────────────────────────────
+    // ── Keyboard: Space reveal · → right · ← wrong · Esc exit ──────
     function _onKey(e) {
         if (!document.getElementById('screen-study').classList.contains('active')) return;
         if (e.repeat) return;
@@ -165,12 +148,11 @@ const Study = (() => {
         if (k === 'Escape') { e.preventDefault(); App.backToOverview(); return; }
 
         if (!revealed) {
-            if (k === ' ' || k === 'Enter') { e.preventDefault(); reveal(); }
+            if (k === ' ' || k === 'Spacebar' || k === 'Enter' || e.code === 'Space') { e.preventDefault(); reveal(); }
             return;
         }
-        // Revealed: grade only via explicit keys (never Space, to avoid mis-grades).
-        if (k === '1' || k === 'ArrowLeft' || k === 'j') { e.preventDefault(); grade(false); }
-        else if (k === '2' || k === 'ArrowRight' || k === 'k') { e.preventDefault(); grade(true); }
+        if (k === 'ArrowRight') { e.preventDefault(); grade(true); }
+        else if (k === 'ArrowLeft') { e.preventDefault(); grade(false); }
     }
 
     // ── Wiring ────────────────────────────────────────────────────

@@ -1,12 +1,12 @@
 /**
  * app.js — Application controller
  *
- * Screen flow:
- *   open  →  overview  →  study  →  done  →  (back to) overview
+ * Screen flow:  open → overview → study → done → (back to) overview
  *
- * The overview is the hub: it exposes the primary "review what's due today"
- * action (backed by get_due_cards) plus per-box drilling. Finishing a session
- * returns here, not to the file picker — you stay inside your deck.
+ * The overview is the hub: pick a Leitner box to study. A folder-wide
+ * "exam readiness" bar sits above every screen once a deck is loaded — it
+ * aggregates box levels across all CSVs in the deck's folder (Box 1 dark →
+ * Box 5 green), so progress across every exam deck is always in view.
  *
  * All persistence and scheduling live in the Python backend; this file only
  * calls the exposed API and paints results.
@@ -14,8 +14,7 @@
 
 const App = (() => {
 
-    // Remembers the last session so "Study again" can repeat it.
-    let lastContext = null;
+    let lastBox = null;   // remembers the last studied box for "Study again"
 
     // ── Screen navigation ─────────────────────────────────────────
     function _show(screenId) {
@@ -27,7 +26,6 @@ const App = (() => {
     async function openDeck() {
         const err = document.getElementById('open-error');
         err.hidden = true;
-
         try {
             const result = JSON.parse(await window.pywebview.api.pick_file());
             if (!result.success) {
@@ -35,6 +33,7 @@ const App = (() => {
                 err.hidden = false;
                 return;
             }
+            await refreshMastery();
             await showOverview();
         } catch (e) {
             console.error('openDeck failed:', e);
@@ -43,15 +42,51 @@ const App = (() => {
         }
     }
 
+    // ── Folder mastery bar (global, every screen) ─────────────────
+    async function refreshMastery() {
+        const bar = document.getElementById('mastery-bar');
+        try {
+            const p = JSON.parse(await window.pywebview.api.get_folder_progress());
+            _paintMastery(p);
+            bar.hidden = false;
+        } catch (e) {
+            console.error('refreshMastery failed:', e);
+        }
+    }
+
+    function _paintMastery(p) {
+        const track = document.getElementById('mastery-track');
+        const total = p.total || 0;
+        track.innerHTML = '';
+
+        if (total === 0) {
+            track.innerHTML = '<span class="seg seg--empty" style="width:100%"></span>';
+        } else {
+            for (let box = 1; box <= 5; box++) {
+                const n = (p.boxes && p.boxes[box]) || 0;
+                if (n === 0) continue;
+                const seg = document.createElement('span');
+                seg.className = `seg seg--l${box}`;
+                seg.style.width = (n / total * 100) + '%';
+                seg.title = `Box ${box}: ${n} ${n === 1 ? 'card' : 'cards'}`;
+                track.appendChild(seg);
+            }
+        }
+
+        document.getElementById('mastery-pct').textContent = `${p.readiness || 0}%`;
+        const files = p.files || 1;
+        document.getElementById('mastery-files').textContent =
+            `${total} ${total === 1 ? 'card' : 'cards'} · ${files} ${files === 1 ? 'deck' : 'decks'}`;
+    }
+
     // ── Deck overview ─────────────────────────────────────────────
     async function showOverview() {
         const errEl = document.getElementById('overview-error');
         errEl.hidden = true;
 
-        let stats, due;
+        let stats;
         try {
             stats = JSON.parse(await window.pywebview.api.get_stats());
-            due = JSON.parse(await window.pywebview.api.get_due_cards());
         } catch (e) {
             console.error('showOverview failed:', e);
             errEl.textContent = 'Could not read the deck. Please reopen the file.';
@@ -61,89 +96,36 @@ const App = (() => {
         }
 
         const total = stats.total || 0;
-        const dueTotal = due.count || 0;
-        const dueByBox = _countByBox(due.cards || []);
-
-        // Header
         document.getElementById('overview-total').textContent =
             `${total} ${total === 1 ? 'card' : 'cards'}`;
-
-        // Primary "due today" panel
-        _paintDuePanel(total, dueTotal);
-
-        // Box tiles
-        _paintBoxes(stats.boxes || {}, dueByBox);
-
+        _paintBoxes(stats.boxes || {});
         _show('screen-overview');
     }
 
-    function _paintDuePanel(total, dueTotal) {
-        const countEl = document.getElementById('due-count');
-        const labelEl = document.getElementById('due-label');
-        const hintEl = document.getElementById('due-hint');
-        const btn = document.getElementById('btn-study-due');
-
-        countEl.textContent = dueTotal;
-
-        if (total === 0) {
-            countEl.textContent = '—';
-            labelEl.textContent = 'no cards in this deck yet';
-            hintEl.textContent = 'Add rows with Front and Back columns to your CSV, then reopen it.';
-            btn.disabled = true;
-            btn.textContent = 'Nothing to study';
-        } else if (dueTotal === 0) {
-            labelEl.textContent = 'all caught up';
-            hintEl.textContent = 'Nothing is scheduled for today. Drill a box below if you want extra practice.';
-            btn.disabled = true;
-            btn.textContent = 'Nothing due';
-        } else {
-            labelEl.textContent = dueTotal === 1 ? 'card due today' : 'cards due today';
-            hintEl.textContent = 'Reviews every card spaced repetition scheduled for now, across all boxes.';
-            btn.disabled = false;
-            btn.textContent = 'Start review';
-        }
-    }
-
-    function _paintBoxes(boxCounts, dueByBox) {
+    function _paintBoxes(boxCounts) {
         const grid = document.getElementById('boxes-grid');
         grid.innerHTML = '';
 
         for (let box = 1; box <= 5; box++) {
             const count = boxCounts[box] || 0;
-            const dueHere = dueByBox[box] || 0;
             const empty = count === 0;
 
             const tile = document.createElement('button');
             tile.type = 'button';
-            tile.className = 'box' + (empty ? ' box--empty' : '');
+            tile.className = 'box box--l' + box + (empty ? ' box--empty' : '');
             tile.disabled = empty;
-            tile.setAttribute('aria-label',
-                `Box ${box}, ${count} ${count === 1 ? 'card' : 'cards'}` +
-                (dueHere ? `, ${dueHere} due` : ''));
-
+            tile.setAttribute('aria-label', `Box ${box}, ${count} ${count === 1 ? 'card' : 'cards'}`);
             tile.innerHTML = `
-                <span class="box__n">${box}</span>
+                <span class="box__n">Box ${box}</span>
                 <span class="box__count">${count}</span>
                 <span class="box__unit">${count === 1 ? 'card' : 'cards'}</span>
-                ${dueHere ? `<span class="box__due">${dueHere} due</span>` : `<span class="box__due box__due--none"></span>`}
             `;
             if (!empty) tile.addEventListener('click', () => startBoxSession(box));
             grid.appendChild(tile);
         }
     }
 
-    // ── Session entry points ──────────────────────────────────────
-    async function startDueSession() {
-        try {
-            const due = JSON.parse(await window.pywebview.api.get_due_cards());
-            if (!due.count) { await showOverview(); return; }
-            lastContext = { mode: 'due' };
-            _beginStudy(due.cards, { tag: 'Due today' });
-        } catch (e) {
-            console.error('startDueSession failed:', e);
-        }
-    }
-
+    // ── Session entry ─────────────────────────────────────────────
     async function startBoxSession(box) {
         const errEl = document.getElementById('overview-error');
         errEl.hidden = true;
@@ -155,38 +137,29 @@ const App = (() => {
                 return;
             }
             if (!res.count) { await showOverview(); return; }
-            lastContext = { mode: 'box', box };
-            _beginStudy(res.cards, { tag: `Box ${box}` });
+            lastBox = box;
+            document.getElementById('save-warning').hidden = true;
+            _show('screen-study');
+            Study.start(res.cards, { tag: `Box ${box}` });
         } catch (e) {
             console.error('startBoxSession failed:', e);
         }
     }
 
-    function _beginStudy(cards, ctx) {
-        document.getElementById('save-warning').hidden = true;
-        _show('screen-study');
-        Study.start(cards, ctx);
-    }
-
     // ── Session complete ──────────────────────────────────────────
     function showDone(summary) {
         const { reviewed, correct, missed, tag } = summary;
-
-        // "Due today" → "...cards due today."   "Box 3" → "...cards in Box 3."
-        const where = tag === 'Due today' ? 'due today' : `in ${tag}`;
         document.getElementById('done-line').textContent =
-            `You reviewed ${reviewed} ${reviewed === 1 ? 'card' : 'cards'} ${where}.`;
+            `You reviewed ${reviewed} ${reviewed === 1 ? 'card' : 'cards'} in ${tag}.`;
 
         const recap = document.getElementById('recap');
         recap.innerHTML = '';
         _recapTile(recap, reviewed, 'Reviewed', 'neutral');
-        _recapTile(recap, correct, 'Got it', 'got');
-        _recapTile(recap, missed, 'Missed', 'miss');
+        _recapTile(recap, correct, 'Right', 'got');
+        _recapTile(recap, missed, 'Wrong', 'miss');
         if (reviewed > 0) {
-            const pct = Math.round((correct / reviewed) * 100);
-            _recapTile(recap, `${pct}%`, 'Accuracy', 'neutral');
+            _recapTile(recap, `${Math.round((correct / reviewed) * 100)}%`, 'Accuracy', 'neutral');
         }
-
         _show('screen-done');
     }
 
@@ -197,34 +170,27 @@ const App = (() => {
         container.appendChild(el);
     }
 
-    // ── Navigation helpers ────────────────────────────────────────
-    function backToOpen() { lastContext = null; _show('screen-open'); }
-    function backToOverview() { showOverview(); }
-
-    async function studyAgain() {
-        if (!lastContext) { await showOverview(); return; }
-        if (lastContext.mode === 'due') return startDueSession();
-        return startBoxSession(lastContext.box);
+    // ── Navigation ────────────────────────────────────────────────
+    function backToOpen() {
+        lastBox = null;
+        document.getElementById('mastery-bar').hidden = true;
+        _show('screen-open');
     }
-
-    // ── Utilities ─────────────────────────────────────────────────
-    function _countByBox(cards) {
-        const acc = {};
-        for (const c of cards) acc[c.Box] = (acc[c.Box] || 0) + 1;
-        return acc;
+    function backToOverview() { showOverview(); }
+    function studyAgain() {
+        if (lastBox === null) return showOverview();
+        return startBoxSession(lastBox);
     }
 
     // ── Wiring ────────────────────────────────────────────────────
     function init() {
         document.getElementById('btn-open').addEventListener('click', openDeck);
         document.getElementById('btn-open-another').addEventListener('click', backToOpen);
-        document.getElementById('btn-study-due').addEventListener('click', startDueSession);
         document.getElementById('btn-back').addEventListener('click', backToOverview);
         document.getElementById('btn-done-again').addEventListener('click', studyAgain);
         document.getElementById('btn-done-overview').addEventListener('click', backToOverview);
     }
-
     document.addEventListener('DOMContentLoaded', init);
 
-    return { openDeck, showOverview, startDueSession, startBoxSession, showDone, backToOverview, backToOpen, studyAgain };
+    return { openDeck, showOverview, startBoxSession, showDone, backToOverview, backToOpen, studyAgain, refreshMastery };
 })();

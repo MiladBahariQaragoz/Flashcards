@@ -5,6 +5,7 @@ Launches a pywebview native desktop window serving the frontend.
 Exposes a Python API to the JavaScript frontend for all file I/O and scheduling.
 """
 
+import glob
 import json
 import os
 import sys
@@ -36,6 +37,11 @@ class FlashcardAPI:
     def __init__(self):
         self._filepath = None
         self._cards = []
+        # Cached box tally of every *other* CSV in the deck's folder, so the
+        # folder-wide mastery bar stays live without re-reading siblings on
+        # every answer. Rebuilt whenever a new file is loaded.
+        self._sibling_boxes = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+        self._folder_file_count = 0
 
     # ── File Operations ────────────────────────────────────────────────
 
@@ -61,12 +67,42 @@ class FlashcardAPI:
 
         self._filepath = filepath
         self._cards = data["cards"]
+        self._scan_siblings()
 
         return json.dumps({
             "success": True,
             "totalCards": len(self._cards),
             "error": None,
         })
+
+    def _scan_siblings(self):
+        """
+        Tally box levels across every *other* CSV in the same folder as the
+        loaded deck, caching the result. Used by the folder-wide mastery bar.
+        Sibling files are read with the same loader as the active deck, so
+        column imputation and box parsing behave identically.
+        """
+        self._sibling_boxes = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+        self._folder_file_count = 1  # the active deck counts too
+
+        folder = os.path.dirname(self._filepath)
+        try:
+            paths = glob.glob(os.path.join(folder, "*.csv"))
+        except OSError:
+            return
+
+        current = os.path.normcase(os.path.abspath(self._filepath))
+        for path in paths:
+            if os.path.normcase(os.path.abspath(path)) == current:
+                continue
+            data = load_csv(path)
+            if not data["success"]:
+                continue
+            self._folder_file_count += 1
+            for card in data["cards"]:
+                box = card["Box"]
+                if box in self._sibling_boxes:
+                    self._sibling_boxes[box] += 1
 
     # ── Study Session ──────────────────────────────────────────────────
 
@@ -159,6 +195,33 @@ class FlashcardAPI:
             "total": len(self._cards),
             "due": due_count,
             "boxes": box_counts,
+        })
+
+    def get_folder_progress(self):
+        """
+        Return the box distribution across every CSV in the deck's folder
+        (the active deck live from memory, plus the cached sibling tally).
+
+        Drives the always-visible mastery bar: Box 1 (dark) → Box 5 (green).
+        'readiness' is the mean box level mapped to 0-100, so a folder whose
+        cards all sit in Box 1 reads 0% and one fully in Box 5 reads 100%.
+        """
+        boxes = dict(self._sibling_boxes)
+        for card in self._cards:
+            box = card["Box"]
+            if box in boxes:
+                boxes[box] += 1
+
+        total = sum(boxes.values())
+        weighted = sum(boxes[b] * (b - 1) for b in boxes)
+        readiness = round((weighted / (total * 4)) * 100) if total else 0
+
+        return json.dumps({
+            "success": True,
+            "boxes": boxes,
+            "total": total,
+            "files": self._folder_file_count,
+            "readiness": readiness,
         })
 
 
