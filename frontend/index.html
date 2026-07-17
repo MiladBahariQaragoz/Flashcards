@@ -6,180 +6,147 @@
     <title>FlashCard — Offline Math Study</title>
     <meta name="description" content="Offline spaced-repetition flashcard app for engineering students with KaTeX math rendering.">
 
-    <!-- KaTeX (local bundle) -->
+    <!-- KaTeX (local bundle, fully offline) -->
     <link rel="stylesheet" href="lib/katex.min.css">
     <script src="lib/katex.min.js"></script>
 
     <!-- App styles -->
     <link rel="stylesheet" href="css/style.css">
-
-    <!-- Google Font: Inter -->
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-    </style>
 </head>
 <body>
+    <!-- Fixed grain overlay: breaks digital flatness. Offline data-URI, no network. -->
+    <div class="grain" aria-hidden="true"></div>
+
     <!-- ═══════════════════════════════════════════════════════════════
-         SCREEN 1: File Selection
+         SCREEN 1: Open a deck
     ═══════════════════════════════════════════════════════════════ -->
-    <section id="screen-file-select" class="screen active">
-        <div class="hero-container">
-            <div class="logo-glow"></div>
-            <div class="logo-icon">
-                <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <rect x="4" y="8" width="56" height="48" rx="6" stroke="currentColor" stroke-width="3"/>
-                    <line x1="32" y1="8" x2="32" y2="56" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>
-                    <text x="16" y="38" font-size="16" font-weight="700" fill="currentColor" text-anchor="middle">Q</text>
-                    <text x="48" y="38" font-size="16" font-weight="700" fill="currentColor" text-anchor="middle">A</text>
+    <main id="screen-open" class="screen active" role="main">
+        <div class="open">
+            <div class="brandmark" aria-hidden="true">
+                <svg viewBox="0 0 48 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="1.5" y="1.5" width="37" height="29" rx="3" stroke="currentColor" stroke-width="2"/>
+                    <rect x="9.5" y="9" width="37" height="29" rx="3" fill="var(--bg-1)" stroke="currentColor" stroke-width="2"/>
+                    <line x1="16" y1="17" x2="40" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="16" y1="23" x2="34" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <line x1="16" y1="29" x2="37" y2="29" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                 </svg>
             </div>
-            <h1>FlashCard</h1>
-            <p class="subtitle">Offline spaced-repetition for engineering math</p>
 
-            <button id="btn-pick-file" class="btn btn-primary btn-lg" onclick="App.pickFile()">
-                <span class="btn-icon">📂</span>
-                Open CSV File
-            </button>
+            <h1 class="open__title">FlashCard</h1>
+            <p class="open__sub">Spaced-repetition drilling for engineering math. Offline, file-based, yours.</p>
 
-            <p id="file-error" class="error-text" style="display:none;"></p>
+            <button id="btn-open" class="btn btn--primary btn--lg">Open a deck</button>
 
-            <div class="features-row">
-                <div class="feature-chip">
-                    <span>📊</span> Leitner System
-                </div>
-                <div class="feature-chip">
-                    <span>∑</span> KaTeX Math
-                </div>
-                <div class="feature-chip">
-                    <span>💾</span> CSV Portable
-                </div>
-            </div>
+            <p id="open-error" class="notice notice--error" role="alert" hidden></p>
+
+            <dl class="open__meta">
+                <div><dt>Format</dt><dd>CSV — Front, Back</dd></div>
+                <div><dt>Method</dt><dd>Leitner, 5 boxes</dd></div>
+                <div><dt>Math</dt><dd>KaTeX, <code>$…$</code></dd></div>
+            </dl>
         </div>
-    </section>
+    </main>
 
     <!-- ═══════════════════════════════════════════════════════════════
-         SCREEN 1.5: Box Selection
+         SCREEN 2: Deck overview (home)
     ═══════════════════════════════════════════════════════════════ -->
-    <section id="screen-box-select" class="screen">
-        <div class="done-container">
-            <h2>Select A Study Box</h2>
-            <p class="done-subtitle">Choose which Leitner box you want to review right now.</p>
-
-            <div class="box-select-grid" id="box-select-grid">
-                <button class="btn btn-outline" onclick="App.startBoxSession(1)">Box 1</button>
-                <button class="btn btn-outline" onclick="App.startBoxSession(2)">Box 2</button>
-                <button class="btn btn-outline" onclick="App.startBoxSession(3)">Box 3</button>
-                <button class="btn btn-outline" onclick="App.startBoxSession(4)">Box 4</button>
-                <button class="btn btn-outline" onclick="App.startBoxSession(5)">Box 5</button>
+    <section id="screen-overview" class="screen" aria-label="Deck overview">
+        <header class="topbar">
+            <div class="topbar__lead">
+                <span class="topbar__eyebrow">Deck</span>
+                <span class="topbar__title" id="overview-total">0 cards</span>
             </div>
-
-            <p id="box-error" class="error-text" style="display:none;"></p>
-
-            <div class="stats-grid" id="stats-grid-box-select">
-                <!-- filled dynamically -->
-            </div>
-
-            <div class="done-actions">
-                <button class="btn btn-ghost" onclick="App.goHome()">Back</button>
-            </div>
-        </div>
-    </section>
-
-    <!-- ═══════════════════════════════════════════════════════════════
-         SCREEN 2: Study Session
-    ═══════════════════════════════════════════════════════════════ -->
-    <section id="screen-study" class="screen">
-        <header class="study-header">
-            <button id="btn-back-home" class="btn btn-ghost" onclick="App.goHome()">
-                ← Back
-            </button>
-            <div class="progress-info">
-                <span id="progress-current">0</span>
-                <span class="progress-sep">/</span>
-                <span id="progress-total">0</span>
-            </div>
-            <div class="box-badge" id="current-box-badge">Box 1</div>
+            <button id="btn-open-another" class="btn btn--quiet">Open another</button>
         </header>
 
-        <div class="progress-bar-track">
-            <div class="progress-bar-fill" id="progress-bar-fill"></div>
-        </div>
+        <div class="overview">
+            <!-- Primary action: review everything due today, across all boxes -->
+            <section class="due" aria-label="Due today">
+                <div class="due__body">
+                    <span class="due__count" id="due-count">0</span>
+                    <div class="due__text">
+                        <span class="due__label" id="due-label">cards due today</span>
+                        <span class="due__hint" id="due-hint">Reviews the cards spaced repetition scheduled for now.</span>
+                    </div>
+                </div>
+                <button id="btn-study-due" class="btn btn--primary btn--lg">Start review</button>
+            </section>
 
-        <!-- Card Display -->
-        <div class="card-container">
-            <div class="flashcard" id="flashcard">
-                <div class="card-label" id="card-label">QUESTION</div>
-                <div class="card-content" id="card-content"></div>
-            </div>
-        </div>
+            <!-- Leitner pipeline: distribution + due-per-box, box tiles double as study entry -->
+            <section class="pipeline" aria-label="Study by box">
+                <div class="pipeline__head">
+                    <h2 class="section-title">Boxes</h2>
+                    <span class="section-note">Drill one box regardless of schedule</span>
+                </div>
+                <div class="boxes" id="boxes-grid" role="group" aria-label="Leitner boxes">
+                    <!-- box tiles injected by app.js -->
+                </div>
+            </section>
 
-        <!-- Action Buttons -->
-        <div class="action-buttons" id="action-buttons">
-            <button id="btn-show-answer" class="btn btn-primary btn-lg" onclick="Study.showAnswer()" style="display:none;">
-                Show Answer
+            <p id="overview-error" class="notice notice--error" role="alert" hidden></p>
+        </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════
+         SCREEN 3: Study session
+    ═══════════════════════════════════════════════════════════════ -->
+    <section id="screen-study" class="screen" aria-label="Study session">
+        <header class="topbar">
+            <button id="btn-back" class="btn btn--quiet">← Deck</button>
+            <span class="session-tag" id="session-tag">Review</span>
+            <span class="counter"><span id="prog-current">0</span><span class="counter__sep">/</span><span id="prog-total">0</span></span>
+        </header>
+
+        <div class="track" aria-hidden="true"><div class="track__fill" id="track-fill"></div></div>
+
+        <div class="stage" id="stage">
+            <button type="button" class="card" id="card" aria-live="polite">
+                <span class="card__tag" id="card-tag">Question</span>
+                <div class="card__content" id="card-content"></div>
+                <span class="card__flip-hint" id="flip-hint">click or press space to reveal</span>
             </button>
-            <div id="answer-buttons" style="display:none;">
-                <button id="btn-incorrect" class="btn btn-danger btn-lg" onclick="Study.answer(false)">
-                    ✗ Incorrect
-                </button>
-                <button id="btn-correct" class="btn btn-success btn-lg" onclick="Study.answer(true)">
-                    ✓ Correct
-                </button>
-            </div>
         </div>
 
-        <!-- Save warning banner -->
-        <div id="save-warning" class="warning-banner" style="display:none;">
-            <span>⚠️</span> <span id="save-warning-text"></span>
+        <div class="controls">
+            <button id="btn-reveal" class="btn btn--primary btn--lg">Show answer</button>
+            <div id="grade" class="grade" hidden>
+                <button id="btn-miss" class="btn btn--miss btn--lg">
+                    <span class="btn__key">1</span> Missed
+                </button>
+                <button id="btn-got" class="btn btn--got btn--lg">
+                    Got it <span class="btn__key">2</span>
+                </button>
+            </div>
+            <p class="kbd-hints" id="kbd-hints" hidden>
+                <kbd>Space</kbd> reveal · <kbd>1</kbd> missed · <kbd>2</kbd> got it · <kbd>Esc</kbd> exit
+            </p>
         </div>
-    </section>
 
-    <!-- ═══════════════════════════════════════════════════════════════
-         SCREEN 3: Session Complete
-    ═══════════════════════════════════════════════════════════════ -->
-    <section id="screen-done" class="screen">
-        <div class="done-container">
-            <div class="done-icon">🎉</div>
-            <h2>Session Complete!</h2>
-            <p class="done-subtitle" id="done-message">You've reviewed all due cards for today.</p>
-
-            <div class="stats-grid" id="stats-grid">
-                <!-- filled dynamically -->
-            </div>
-
-            <div class="done-actions">
-                <button class="btn btn-primary btn-lg" onclick="App.goHome()">
-                    Open Another Deck
-                </button>
-                <button class="btn btn-outline btn-lg" onclick="App.studyAgain()">
-                    Study Again
-                </button>
-            </div>
+        <div id="save-warning" class="notice notice--warn" role="alert" hidden>
+            <span id="save-warning-text"></span>
         </div>
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════════
-         SCREEN 4: No Cards Due
+         SCREEN 4: Session complete
     ═══════════════════════════════════════════════════════════════ -->
-    <section id="screen-no-cards" class="screen">
-        <div class="done-container">
-            <div class="done-icon">✅</div>
-            <h2>All Caught Up!</h2>
-            <p class="done-subtitle" id="no-cards-message">No cards are due for review today. Come back tomorrow!</p>
+    <section id="screen-done" class="screen" aria-label="Session complete">
+        <div class="done">
+            <span class="done__kicker" id="done-kicker">Session complete</span>
+            <p class="done__line" id="done-line">You reviewed 0 cards.</p>
 
-            <div class="stats-grid" id="stats-grid-nodue">
-                <!-- filled dynamically -->
+            <div class="recap" id="recap">
+                <!-- recap tiles injected by app.js -->
             </div>
 
-            <div class="done-actions">
-                <button class="btn btn-primary btn-lg" onclick="App.goHome()">
-                    Open Another Deck
-                </button>
+            <div class="done__actions">
+                <button id="btn-done-again" class="btn btn--outline btn--lg">Study again</button>
+                <button id="btn-done-overview" class="btn btn--primary btn--lg">Back to deck</button>
             </div>
         </div>
     </section>
 
-    <!-- App Scripts -->
+    <!-- App scripts -->
     <script src="js/renderer.js"></script>
     <script src="js/study.js"></script>
     <script src="js/app.js"></script>

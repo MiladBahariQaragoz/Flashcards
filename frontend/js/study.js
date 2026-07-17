@@ -1,137 +1,187 @@
 /**
  * study.js — Study engine
  *
- * Manages the card queue during an active study session:
- *   - Tracks current card index in the due queue
- *   - Shows question → show answer → correct/incorrect flow
- *   - Communicates with python backend via pywebview API
- *   - Updates UI elements (progress, box badge, card content)
+ * Drives one session: question → reveal → grade → next. Supports mouse and
+ * keyboard, and after each grade flashes the scheduling consequence
+ * ("Got it · Box 3 · in 3 days") so a mis-grade is immediately visible —
+ * the closest thing to an undo without changing the backend contract.
  */
 
 const Study = (() => {
 
-    let dueCards = [];
-    let currentIndex = 0;
-    let answeredCount = 0;
+    let cards = [];
+    let i = 0;
+    let reviewed = 0, correct = 0, missed = 0;
+    let revealed = false;
+    let busy = false;
+    let ctx = { tag: 'Review' };
+    let toastTimer = null;
 
-    /**
-     * Start a study session with the given array of due cards.
-     */
-    function start(cards) {
-        dueCards = cards;
-        currentIndex = 0;
-        answeredCount = 0;
-        _updateProgress();
-        _showCurrentCard();
+    // ── Session lifecycle ─────────────────────────────────────────
+    function start(sessionCards, context) {
+        cards = sessionCards;
+        ctx = context || { tag: 'Review' };
+        i = 0; reviewed = 0; correct = 0; missed = 0;
+        document.getElementById('session-tag').textContent = ctx.tag;
+        _render();
     }
 
-    /**
-     * Show the answer side of the current card.
-     */
-    function showAnswer() {
-        const card = dueCards[currentIndex];
+    // ── Reveal ────────────────────────────────────────────────────
+    function reveal() {
+        if (revealed) return;
+        const card = cards[i];
         if (!card) return;
 
-        const contentEl = document.getElementById('card-content');
-        const labelEl = document.getElementById('card-label');
-
-        contentEl.innerHTML = Renderer.renderMath(card.Back);
-        labelEl.textContent = 'ANSWER';
-
-        // Switch buttons
-        document.getElementById('btn-show-answer').style.display = 'none';
-        document.getElementById('answer-buttons').style.display = 'flex';
-
-        // Add a subtle visual cue
-        document.getElementById('flashcard').style.borderColor = 'var(--accent)';
+        _setContent(card.Back);
+        document.getElementById('card-tag').textContent = 'Answer';
+        document.getElementById('card').classList.add('is-revealed');
+        document.getElementById('flip-hint').hidden = true;
+        document.getElementById('btn-reveal').hidden = true;
+        document.getElementById('grade').hidden = false;
+        document.getElementById('kbd-hints').hidden = false;
+        revealed = true;
     }
 
-    /**
-     * Process the user's answer (correct or incorrect).
-     */
-    async function answer(correct) {
-        const card = dueCards[currentIndex];
+    // ── Grade ─────────────────────────────────────────────────────
+    async function grade(gotIt) {
+        if (!revealed || busy) return;
+        const card = cards[i];
         if (!card) return;
 
-        // Disable buttons to prevent double-tap
-        _setButtonsDisabled(true);
+        busy = true;
+        _disableGrade(true);
 
         try {
-            // Call python backend
-            const resultJson = await window.pywebview.api.answer_card(card.index, correct);
-            const result = JSON.parse(resultJson);
+            const res = JSON.parse(await window.pywebview.api.answer_card(card.index, gotIt));
 
-            if (result.saveError) {
-                _showSaveWarning(result.saveError);
-            }
+            if (res.saveError) _saveWarning(res.saveError);
 
-            answeredCount++;
-            currentIndex++;
+            reviewed++;
+            gotIt ? correct++ : missed++;
+            _flashConsequence(gotIt, res.newBox, res.nextReviewDate);
 
-            if (currentIndex >= dueCards.length) {
-                // Session complete
-                App.showDone(answeredCount);
+            i++;
+            if (i >= cards.length) {
+                App.showDone({ reviewed, correct, missed, tag: ctx.tag });
             } else {
-                _updateProgress();
-                _showCurrentCard();
+                _render();
             }
-        } catch (err) {
-            console.error('Error answering card:', err);
-            _showSaveWarning('An unexpected error occurred. Your answer may not have been saved.');
+        } catch (e) {
+            console.error('grade failed:', e);
+            _saveWarning('Something went wrong. That answer may not have been saved.');
         } finally {
-            _setButtonsDisabled(false);
+            busy = false;
+            _disableGrade(false);
         }
     }
 
-    // ── Private Helpers ───────────────────────────────────────────
-
-    function _showCurrentCard() {
-        const card = dueCards[currentIndex];
+    // ── Rendering ─────────────────────────────────────────────────
+    function _render() {
+        const card = cards[i];
         if (!card) return;
 
-        const contentEl = document.getElementById('card-content');
-        const labelEl = document.getElementById('card-label');
-        const flashcardEl = document.getElementById('flashcard');
+        revealed = false;
+        _setContent(card.Front);
+        document.getElementById('card-tag').textContent = 'Question';
 
-        // Reset to question state
-        contentEl.innerHTML = Renderer.renderMath(card.Front);
-        labelEl.textContent = 'QUESTION';
-        flashcardEl.style.borderColor = '';
+        const cardEl = document.getElementById('card');
+        cardEl.classList.remove('is-revealed');
+        document.getElementById('flip-hint').hidden = false;
+        document.getElementById('btn-reveal').hidden = false;
+        document.getElementById('grade').hidden = true;
+        document.getElementById('kbd-hints').hidden = true;
 
-        // Show "Show Answer" button, hide correct/incorrect
-        document.getElementById('btn-show-answer').style.display = 'inline-flex';
-        document.getElementById('answer-buttons').style.display = 'none';
+        // Progress: cards completed so far.
+        document.getElementById('prog-current').textContent = i + 1;
+        document.getElementById('prog-total').textContent = cards.length;
+        const pct = cards.length ? (i / cards.length) * 100 : 0;
+        document.getElementById('track-fill').style.width = pct + '%';
 
-        // Update box badge
-        document.getElementById('current-box-badge').textContent = `Box ${card.Box}`;
-
-        // Trigger card entrance animation
-        flashcardEl.style.animation = 'none';
-        void flashcardEl.offsetHeight; // force reflow
-        flashcardEl.style.animation = 'slideUp 0.4s ease';
+        // Re-trigger entrance animation.
+        cardEl.style.animation = 'none';
+        void cardEl.offsetWidth;
+        cardEl.style.animation = '';
     }
 
-    function _updateProgress() {
-        document.getElementById('progress-current').textContent = currentIndex + 1;
-        document.getElementById('progress-total').textContent = dueCards.length;
-
-        const pct = dueCards.length > 0
-            ? ((currentIndex) / dueCards.length) * 100
-            : 0;
-        document.getElementById('progress-bar-fill').style.width = pct + '%';
+    function _setContent(raw) {
+        const el = document.getElementById('card-content');
+        const html = Renderer.renderMath(raw);
+        if (html.trim() === '') {
+            el.innerHTML = '<span class="card__empty">this side is empty</span>';
+        } else {
+            el.innerHTML = html;
+        }
     }
 
-    function _showSaveWarning(msg) {
-        const banner = document.getElementById('save-warning');
+    // ── Consequence toast ─────────────────────────────────────────
+    function _flashConsequence(gotIt, newBox, nextReviewDate) {
+        let toast = document.getElementById('consequence');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'consequence';
+            toast.className = 'consequence';
+            document.getElementById('stage').appendChild(toast);
+        }
+        const when = _relativeDay(nextReviewDate);
+        toast.className = 'consequence ' + (gotIt ? 'consequence--got' : 'consequence--miss');
+        toast.innerHTML =
+            `<strong>${gotIt ? 'Got it' : 'Missed'}</strong> → Box ${newBox} · review ${when}`;
+
+        // Restart the show/fade animation.
+        clearTimeout(toastTimer);
+        toast.classList.remove('is-visible');
+        void toast.offsetWidth;
+        toast.classList.add('is-visible');
+        toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 1500);
+    }
+
+    function _relativeDay(iso) {
+        const target = new Date(iso + 'T00:00:00');
+        const n = new Date();
+        const today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+        const days = Math.round((target - today) / 86400000);
+        if (days <= 0) return 'today';
+        if (days === 1) return 'tomorrow';
+        return `in ${days} days`;
+    }
+
+    // ── UI helpers ────────────────────────────────────────────────
+    function _saveWarning(msg) {
         document.getElementById('save-warning-text').textContent = msg;
-        banner.style.display = 'flex';
+        document.getElementById('save-warning').hidden = false;
     }
 
-    function _setButtonsDisabled(disabled) {
-        document.getElementById('btn-correct').disabled = disabled;
-        document.getElementById('btn-incorrect').disabled = disabled;
-        document.getElementById('btn-show-answer').disabled = disabled;
+    function _disableGrade(disabled) {
+        document.getElementById('btn-got').disabled = disabled;
+        document.getElementById('btn-miss').disabled = disabled;
     }
 
-    return { start, showAnswer, answer };
+    // ── Keyboard ──────────────────────────────────────────────────
+    function _onKey(e) {
+        if (!document.getElementById('screen-study').classList.contains('active')) return;
+        if (e.repeat) return;
+
+        const k = e.key;
+        if (k === 'Escape') { e.preventDefault(); App.backToOverview(); return; }
+
+        if (!revealed) {
+            if (k === ' ' || k === 'Enter') { e.preventDefault(); reveal(); }
+            return;
+        }
+        // Revealed: grade only via explicit keys (never Space, to avoid mis-grades).
+        if (k === '1' || k === 'ArrowLeft' || k === 'j') { e.preventDefault(); grade(false); }
+        else if (k === '2' || k === 'ArrowRight' || k === 'k') { e.preventDefault(); grade(true); }
+    }
+
+    // ── Wiring ────────────────────────────────────────────────────
+    function init() {
+        document.getElementById('btn-reveal').addEventListener('click', reveal);
+        document.getElementById('card').addEventListener('click', reveal);
+        document.getElementById('btn-got').addEventListener('click', () => grade(true));
+        document.getElementById('btn-miss').addEventListener('click', () => grade(false));
+        document.addEventListener('keydown', _onKey);
+    }
+    document.addEventListener('DOMContentLoaded', init);
+
+    return { start, reveal, grade };
 })();
