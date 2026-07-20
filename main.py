@@ -237,7 +237,10 @@ def main():
         min_size=(600, 500),
     )
 
-    webview.start(debug=False)
+    # When frozen (PyInstaller), pin the Qt/WebEngine backend so the bundle is
+    # self-contained. In dev, let pywebview auto-detect the available backend.
+    gui = "qt" if getattr(sys, "frozen", False) else None
+    webview.start(gui=gui, debug=False)
 
 
 if __name__ == "__main__":
