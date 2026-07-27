@@ -5,7 +5,6 @@ Launches a pywebview native desktop window serving the frontend.
 Exposes a Python API to the JavaScript frontend for all file I/O and scheduling.
 """
 
-import glob
 import json
 import os
 import sys
@@ -16,7 +15,10 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from backend.csv_handler import load_csv, save_csv, update_card_in_list
+from backend.deck_index import BOX_LEVELS, box_tally, deck_stats, scan_folder
 from backend.scheduler import on_correct, on_incorrect, is_due
+from backend.time_log import deck_history, folder_history, record_iteration
+from backend.window_focus import is_app_foreground as window_is_foreground
 
 
 def _resource_path(relative_path: str) -> str:
@@ -37,11 +39,10 @@ class FlashcardAPI:
     def __init__(self):
         self._filepath = None
         self._cards = []
-        # Cached box tally of every *other* CSV in the deck's folder, so the
-        # folder-wide mastery bar stays live without re-reading siblings on
-        # every answer. Rebuilt whenever a new file is loaded.
-        self._sibling_boxes = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
-        self._folder_file_count = 0
+        # Cached per-deck summary of every CSV in the open deck's folder, so the
+        # mastery bars and the deck checklist stay live without re-reading the
+        # siblings on every answer. Rebuilt whenever a new file is loaded.
+        self._folder_files = []
 
     # ── File Operations ────────────────────────────────────────────────
 
@@ -58,6 +59,15 @@ class FlashcardAPI:
         filepath = result[0]
         return self._load_file(filepath)
 
+    def open_deck_path(self, filepath: str):
+        """
+        Load a specific deck by path — used when switching decks from the
+        folder checklist instead of the file dialog.
+        """
+        if not isinstance(filepath, str) or not filepath:
+            return json.dumps({"success": False, "error": "No file selected."})
+        return self._load_file(filepath)
+
     def _load_file(self, filepath: str) -> str:
         """Internal: load and validate a CSV file."""
         data = load_csv(filepath)
@@ -67,42 +77,46 @@ class FlashcardAPI:
 
         self._filepath = filepath
         self._cards = data["cards"]
-        self._scan_siblings()
+        self._folder_files = scan_folder(
+            os.path.dirname(os.path.abspath(filepath)),
+            active_path=filepath,
+            active_cards=self._cards,
+        )
 
         return json.dumps({
             "success": True,
             "totalCards": len(self._cards),
+            "fileName": os.path.basename(filepath),
+            "folderName": os.path.basename(os.path.dirname(os.path.abspath(filepath))),
+            "filePath": filepath,
             "error": None,
         })
 
-    def _scan_siblings(self):
+    def _live_folder_files(self) -> list:
         """
-        Tally box levels across every *other* CSV in the same folder as the
-        loaded deck, caching the result. Used by the folder-wide mastery bar.
-        Sibling files are read with the same loader as the active deck, so
-        column imputation and box parsing behave identically.
+        Return the cached folder summary with the active deck recomputed from
+        memory, so its mastery reflects answers given in this session.
         """
-        self._sibling_boxes = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
-        self._folder_file_count = 1  # the active deck counts too
+        files = []
+        found_active = False
 
-        folder = os.path.dirname(self._filepath)
-        try:
-            paths = glob.glob(os.path.join(folder, "*.csv"))
-        except OSError:
-            return
+        for entry in self._folder_files:
+            if not entry.get("isActive"):
+                files.append(entry)
+                continue
+            found_active = True
+            files.append({**entry, "boxes": box_tally(self._cards), **deck_stats(self._cards)})
 
-        current = os.path.normcase(os.path.abspath(self._filepath))
-        for path in paths:
-            if os.path.normcase(os.path.abspath(path)) == current:
-                continue
-            data = load_csv(path)
-            if not data["success"]:
-                continue
-            self._folder_file_count += 1
-            for card in data["cards"]:
-                box = card["Box"]
-                if box in self._sibling_boxes:
-                    self._sibling_boxes[box] += 1
+        if not found_active and self._filepath:
+            files.insert(0, {
+                "path": self._filepath,
+                "name": os.path.basename(self._filepath),
+                "boxes": box_tally(self._cards),
+                "isActive": True,
+                **deck_stats(self._cards),
+            })
+
+        return files
 
     # ── Study Session ──────────────────────────────────────────────────
 
@@ -200,27 +214,96 @@ class FlashcardAPI:
     def get_folder_progress(self):
         """
         Return box distributions for the mastery bars: one for the active deck
-        (live from memory) and one for the whole folder (active deck plus the
-        cached sibling tally). Each bar shades Box 1 (dark) → Box 5 (green).
+        (live from memory) and one for the whole folder. Each bar shades
+        Box 1 (dark) → Box 5 (green).
         """
-        deck_boxes = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
-        for card in self._cards:
-            box = card["Box"]
-            if box in deck_boxes:
-                deck_boxes[box] += 1
+        deck_boxes = box_tally(self._cards)
 
-        folder_boxes = dict(self._sibling_boxes)
-        for box, n in deck_boxes.items():
-            folder_boxes[box] += n
+        folder_boxes = {box: 0 for box in BOX_LEVELS}
+        for entry in self._live_folder_files():
+            for box, n in entry["boxes"].items():
+                folder_boxes[box] += n
 
         return json.dumps({
             "success": True,
             "boxes": folder_boxes,
             "total": sum(folder_boxes.values()),
-            "files": self._folder_file_count,
+            "files": max(1, len(self._folder_files)),
             "deckBoxes": deck_boxes,
             "deckTotal": sum(deck_boxes.values()),
+            "fileName": os.path.basename(self._filepath) if self._filepath else "",
         })
+
+    # ── Folder checklist ───────────────────────────────────────────────
+
+    def get_deck_files(self):
+        """
+        Return every deck in the open deck's folder for the checklist: mastery
+        share, done state (more than 70% of cards in Box 2 or higher), and the
+        recorded study time so far.
+        """
+        if not self._filepath:
+            return json.dumps({"success": True, "files": [], "doneCount": 0, "total": 0})
+
+        folder = os.path.dirname(os.path.abspath(self._filepath))
+        times = folder_history(folder)
+
+        files = []
+        for entry in self._live_folder_files():
+            time_info = times.get(entry["name"], {})
+            files.append({
+                "name": entry["name"],
+                "path": entry["path"],
+                "isActive": entry["isActive"],
+                "total": entry["total"],
+                "mastered": entry["mastered"],
+                "percent": round(entry["ratio"] * 100),
+                "done": entry["done"],
+                "runs": time_info.get("count", 0),
+                "lastSeconds": time_info.get("lastSeconds"),
+                "totalSeconds": time_info.get("totalSeconds", 0),
+            })
+
+        return json.dumps({
+            "success": True,
+            "files": files,
+            "doneCount": sum(1 for f in files if f["done"]),
+            "total": len(files),
+            "folderName": os.path.basename(folder),
+        })
+
+    # ── Time tracking ──────────────────────────────────────────────────
+
+    def record_study_time(self, active_seconds, cards: int, box: int):
+        """
+        Store the foreground-only time spent on one completed run of the open
+        deck. The frontend measures the time, pausing whenever the window is
+        minimized or another window has focus.
+        """
+        if not self._filepath:
+            return json.dumps({"success": False, "error": "No deck is open."})
+
+        result = record_iteration(self._filepath, active_seconds, cards=cards, box=box)
+        result["history"] = deck_history(self._filepath)
+        return json.dumps(result)
+
+    def is_app_foreground(self):
+        """
+        Report whether this app's window is the one the user is looking at.
+
+        The embedded browser control cannot answer this reliably, so the time
+        tracker polls the operating system through here. "supported" is false on
+        platforms that cannot answer, and the frontend then falls back to its
+        own in-page focus signals.
+        """
+        state = window_is_foreground()
+        return json.dumps({"supported": state is not None, "foreground": state is True})
+
+    def get_deck_time(self):
+        """Return the recorded iterations and totals for the open deck."""
+        if not self._filepath:
+            return json.dumps({"count": 0, "totalSeconds": 0, "lastSeconds": None, "bestSeconds": None, "iterations": []})
+        return json.dumps(deck_history(self._filepath))
 
 
 def main():

@@ -86,8 +86,9 @@ body { display: flex; flex-direction: column; }
 /* Screen host: sits below the global mastery bar and fills the rest. */
 #app { flex: 1; min-height: 0; position: relative; }
 
-/* ── Global mastery bar (folder-wide: Box 1 dark → Box 5 green) ──── */
+/* ── Global header: file identity, clock, checklist, mastery bars ── */
 #mastery-bar {
+    position: relative;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -97,6 +98,220 @@ body { display: flex; flex-direction: column; }
     border-bottom: 1px solid var(--line);
     z-index: 10;
 }
+
+/* Row 1: which file is open (left) · clock and deck checklist (right) */
+.deckline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 8px;
+    margin-bottom: 1px;
+    border-bottom: 1px solid var(--line);
+}
+.deckline__id { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.deckline__icon {
+    width: 13px;
+    height: 16px;
+    flex-shrink: 0;
+    align-self: center;
+    color: var(--amber);
+}
+.deckline__name {
+    font-size: 0.94rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.deckline__folder {
+    font-size: 0.76rem;
+    color: var(--ink-low);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.deckline__aside { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+/* Active-time clock — counts only while this window is in front */
+.clock {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px 4px 8px;
+    border-radius: 999px;
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+}
+.clock__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--got);
+    animation: breathe 2.4s ease-in-out infinite;
+}
+.clock__time {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+}
+.clock__state {
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-low);
+}
+.clock--paused { border-color: hsla(37, 88%, 62%, 0.28); }
+.clock--paused .clock__dot { background: var(--warn); animation: none; }
+.clock--paused .clock__time { color: var(--ink-mid); }
+.clock--paused .clock__state { color: var(--warn); }
+
+@keyframes breathe {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.45; transform: scale(0.82); }
+}
+
+/* ── Deck checklist (top right) ────────────────────────────────── */
+.deckpick { position: relative; }
+.deckpick__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--bg-2);
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--ink-mid);
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+.deckpick__toggle:hover { color: var(--ink); border-color: var(--amber-line); }
+.deckpick__toggle:active { transform: translateY(1px); }
+.deckpick__toggle:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.deckpick__toggle[aria-expanded="true"] { color: var(--ink); border-color: var(--amber-line); background: var(--amber-tint); }
+
+.deckpick__score {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--amber-soft);
+}
+.deckpick__chev { width: 9px; height: 6px; transition: transform 0.2s ease; }
+.deckpick__toggle[aria-expanded="true"] .deckpick__chev { transform: rotate(180deg); }
+
+.deckpanel {
+    position: absolute;
+    top: calc(100% + 9px);
+    right: 0;
+    z-index: 20;
+    width: min(370px, calc(100vw - 44px));
+    max-height: min(62vh, 440px);
+    overflow-y: auto;
+    background: var(--bg-1);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow);
+    animation: panelIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes panelIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.deckpanel__head {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 14px 9px;
+    background: var(--bg-1);
+    border-bottom: 1px solid var(--line);
+}
+.deckpanel__title { font-size: 0.78rem; font-weight: 700; color: var(--ink); }
+.deckpanel__note { font-size: 0.66rem; color: var(--ink-low); white-space: nowrap; }
+
+/* Rows are separated by hairlines, not boxed in cards. */
+.decklist { list-style: none; }
+.decklist__empty { padding: 16px 14px; font-size: 0.8rem; color: var(--ink-low); }
+
+.deckrow + .deckrow { border-top: 1px solid var(--line); }
+.deckrow {
+    animation: riseIn 0.24s ease both;
+    animation-delay: calc(var(--i, 0) * 22ms);
+}
+.deckrow__btn {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    padding: 10px 14px;
+    border: none;
+    border-left: 2px solid transparent;
+    background: transparent;
+    font-family: var(--font-sans);
+    text-align: left;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease;
+}
+.deckrow__btn:hover:not(:disabled) { background: var(--bg-2); }
+.deckrow__btn:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+.deckrow__btn:disabled { cursor: default; }
+
+/* Derived tick: on once a deck passes the 70% mark */
+.deckrow__check {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 5px;
+    border: 1.5px solid var(--line-strong);
+    color: transparent;
+    transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+.deckrow__check svg { width: 11px; height: 11px; }
+.deckrow--done .deckrow__check {
+    background: var(--got-tint);
+    border-color: hsla(151, 46%, 52%, 0.55);
+    color: var(--got);
+}
+
+.deckrow__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.deckrow__name {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.deckrow__meta {
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-low);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.deckrow__pct {
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-mid);
+}
+.deckrow--done .deckrow__pct { color: var(--got); }
+.deckrow--active .deckrow__btn { border-left-color: var(--amber); background: var(--amber-tint); }
+.deckrow--active .deckrow__name { color: var(--amber-soft); }
 .mrow { display: flex; align-items: center; gap: 14px; }
 .mastery__title {
     flex-shrink: 0;
@@ -588,6 +803,19 @@ body { display: flex; flex-direction: column; }
 }
 .recap__tile--got .recap__value { color: var(--got); }
 .recap__tile--miss .recap__value { color: var(--miss); }
+
+/* Time summary for the finished iteration — line, not another box */
+.timeline {
+    margin: -20px 0 34px;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-mid);
+    text-wrap: balance;
+    animation: riseIn 0.4s ease 0.12s both;
+}
+.timeline strong { color: var(--ink); font-weight: 700; }
+.timeline__sep { color: var(--ink-low); margin: 0 3px; }
+
 .done__actions { display: flex; gap: 12px; animation: riseIn 0.4s ease 0.15s both; }
 
 /* ── KaTeX in dark theme ──────────────────────────────────────── */
@@ -604,6 +832,11 @@ body { display: flex; flex-direction: column; }
 /* ── Responsive ───────────────────────────────────────────────── */
 @media (max-width: 620px) {
     .open__title { font-size: 2rem; }
+    .deckline { flex-wrap: wrap; gap: 8px; }
+    .deckline__folder { display: none; }
+    .clock__state { display: none; }
+    .mastery__title { min-width: 62px; font-size: 0.72rem; }
+    .mastery__files { min-width: 0; font-size: 0.72rem; }
     .open__meta { gap: 24px; flex-wrap: wrap; justify-content: center; }
     .due { flex-direction: column; align-items: stretch; text-align: left; }
     .due__body { justify-content: flex-start; }

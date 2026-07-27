@@ -64,7 +64,7 @@ const Study = (() => {
 
             i++;
             if (i >= cards.length) {
-                App.showDone({ reviewed, correct, missed, tag: ctx.tag });
+                await App.showDone({ reviewed, correct, missed, tag: ctx.tag });
             } else {
                 _render();
             }

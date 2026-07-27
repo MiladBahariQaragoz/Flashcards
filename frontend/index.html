@@ -18,11 +18,52 @@
     <div class="grain" aria-hidden="true"></div>
 
     <!-- ═══════════════════════════════════════════════════════════════
-         GLOBAL MASTERY BAR — folder-wide, visible on every screen once a
-         deck is open. Box 1 (dark) → Box 5 (green), across all CSVs in the
-         same folder.
+         GLOBAL HEADER — visible on every screen once a deck is open.
+         Row 1: the open file's name, the active-time clock, and the folder
+         deck checklist (top right). Rows 2-3: mastery bars, Box 1 (dark) →
+         Box 5 (green), for this deck and for every CSV in the same folder.
     ═══════════════════════════════════════════════════════════════ -->
     <header id="mastery-bar" hidden>
+        <div class="deckline">
+            <div class="deckline__id">
+                <svg class="deckline__icon" viewBox="0 0 16 20" fill="none" aria-hidden="true">
+                    <path d="M3 1.5h6.5L14 6v12.5H3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M9.5 1.5V6H14" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M5.75 10h5.5M5.75 13.25h3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+                <span class="deckline__name" id="deck-name">No deck open</span>
+                <span class="deckline__folder" id="deck-folder"></span>
+            </div>
+
+            <div class="deckline__aside">
+                <!-- Active-time clock: counts only while this window has focus -->
+                <span class="clock" id="clock" hidden>
+                    <span class="clock__dot" aria-hidden="true"></span>
+                    <span class="clock__time" id="clock-time">0:00</span>
+                    <span class="clock__state" id="clock-state">on task</span>
+                </span>
+
+                <div class="deckpick">
+                    <button type="button" id="btn-decks" class="deckpick__toggle"
+                            aria-expanded="false" aria-controls="deck-panel">
+                        <span>Decks</span>
+                        <span class="deckpick__score" id="decks-score">0/0</span>
+                        <svg class="deckpick__chev" viewBox="0 0 12 8" fill="none" aria-hidden="true">
+                            <path d="M1 1.5 6 6.5l5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+
+                    <div id="deck-panel" class="deckpanel" hidden>
+                        <div class="deckpanel__head">
+                            <span class="deckpanel__title" id="deckpanel-title">Decks in this folder</span>
+                            <span class="deckpanel__note">done at 70% in Box 2+</span>
+                        </div>
+                        <ul class="decklist" id="decklist"><!-- rows injected by app.js --></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="mrow">
             <span class="mastery__title">This deck</span>
             <div class="mastery__track" id="deck-track" role="img" aria-label="This deck mastery"></div>
@@ -136,6 +177,7 @@
                 <span class="done__kicker" id="done-kicker">Session complete</span>
                 <p class="done__line" id="done-line">You reviewed 0 cards.</p>
                 <div class="recap" id="recap"><!-- recap tiles injected by app.js --></div>
+                <p class="timeline" id="done-time" hidden><!-- time summary injected by app.js --></p>
                 <div class="done__actions">
                     <button id="btn-done-again" class="btn btn--outline btn--lg">Study again</button>
                     <button id="btn-done-overview" class="btn btn--primary btn--lg">Back to deck</button>
@@ -146,6 +188,7 @@
 
     <!-- App scripts -->
     <script src="js/renderer.js"></script>
+    <script src="js/timer.js"></script>
     <script src="js/study.js"></script>
     <script src="js/app.js"></script>
 </body>
