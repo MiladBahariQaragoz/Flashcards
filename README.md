@@ -103,6 +103,25 @@ pip install pytest
 python -m pytest tests/ -v
 ```
 
+## Building a Standalone App
+
+Produces a single `dist/FlashCard.exe` that runs without Python installed. The
+frontend, KaTeX and its fonts are bundled inside, so the app stays fully offline.
+
+```bash
+pip install pyinstaller
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name FlashCard ^
+    --add-data "frontend;frontend" --hidden-import webview.platforms.edgechromium main.py
+```
+
+On macOS and Linux the `--add-data` separator is `:` instead of `;`, and the
+hidden import becomes the backend for that platform (`webview.platforms.cocoa`
+or `webview.platforms.qt`/`gtk`).
+
+The app needs the WebView2 runtime, which ships with Windows 10 and 11. Study
+times are kept in `%APPDATA%\FlashCard\time_log.json`, outside the app, so they
+survive rebuilding.
+
 ## License
 
 MIT

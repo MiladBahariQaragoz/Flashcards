@@ -106,6 +106,14 @@ pip install pytest
 pytest tests/ -v
 ```
 
+### Packaging
+```bash
+pip install pyinstaller
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name FlashCard \
+    --add-data "frontend;frontend" --hidden-import webview.platforms.edgechromium main.py
+```
+Builds `dist/FlashCard.exe` (~36 MB), with the whole `frontend/` tree — KaTeX and its fonts included — packed inside. `_resource_path()` in `main.py` resolves those files from `sys._MEIPASS` when frozen. Build output (`dist/`, `build/`, `*.spec`) is ignored by git.
+
 ## Implementation Phases
 
 ### Phase 1: Backend Core
